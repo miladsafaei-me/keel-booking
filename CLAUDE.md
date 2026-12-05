@@ -30,7 +30,7 @@ Remaining and follow-up work is tracked in [TODO.md](TODO.md), not in chat memor
 - Tables are `keel_booking_*`, app label `keel_booking`. Never rename a released label or table.
 - `booking.js` must keep binding to attributes only; a class name in the script breaks every host.
 - Times are stored in UTC; weekly hours are wall-clock times in the type's timezone.
-- Releases: `~/www/keel-kit/scripts/keel-release.sh X.Y.Z`; consumers re-pin the tag.
+- Releases: `~/www/Keel/keel-kit/scripts/keel-release.sh X.Y.Z`; consumers re-pin the tag.
 - Tests: `PYTHONPATH=src:. DJANGO_SETTINGS_MODULE=tests.settings django-admin test tests`.
 - A new or changed guest-facing string is marked for translation (`{% translate %}`, `gettext`) and
   gets its Persian and Turkish in the same change: from `src/keel_booking`, run
