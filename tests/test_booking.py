@@ -306,6 +306,8 @@ class LanguageTests(TestCase):
             body = google.event_body(booking)
             self.assertEqual(body["summary"], "مشاوره‌ی سئو: Sara")
             self.assertIn("زبان: فارسی", body["description"])
+            self.assertNotIn("/admin", body["description"])
+            self.assertIn(str(booking.pk), body["source"]["url"])
             outbox.outbox.clear()
             mail.send_reminder(booking)
             self.assertTrue(all("دقیقه‌ی دیگر" in m.subject for m in outbox.outbox), [m.subject for m in outbox.outbox])

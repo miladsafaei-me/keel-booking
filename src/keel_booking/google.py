@@ -207,7 +207,8 @@ def _event_body(booking, et, i18n) -> dict:
         lines.append(_("Files: {count} attached (in the booking)").format(count=i18n.digits(booking.files.count())))
     if booking.guest_message:
         lines += ["", booking.guest_message]
-    lines += ["", _("Manage: {url}").format(url=conf.manage_url(booking))]
+    # Every attendee sees the description, so the admin link goes in ``source``, which only the
+    # event's creator (the connected account) can see.
     body = {
         "summary": f"{et.name}: {booking.guest_name}",
         "description": "\n".join(lines),
@@ -216,6 +217,7 @@ def _event_body(booking, et, i18n) -> dict:
         "attendees": attendees,
         "reminders": {"useDefault": True},
         "extendedProperties": {"private": {"keel_booking_uid": str(booking.uid)}},
+        "source": {"title": _("Booking"), "url": conf.manage_url(booking)},
     }
     if et.create_meet_link:
         body["conferenceData"] = {"createRequest": {
@@ -231,6 +233,14 @@ def create_event(booking) -> dict:
     response = _call("POST", f"{CALENDAR_API}/calendars/{account.calendar_id}/events", account,
                      params=params, json=event_body(booking))
     return response.json()
+
+
+def update_event_details(booking) -> None:
+    """Rewrite an existing event's description and source from the booking, telling no one."""
+    account = GoogleAccount.load()
+    body = event_body(booking)
+    _call("PATCH", f"{CALENDAR_API}/calendars/{account.calendar_id}/events/{booking.google_event_id}", account,
+          params={"sendUpdates": "none"}, json={"description": body["description"], "source": body["source"]})
 
 
 def meet_url_of(event: dict) -> str:
