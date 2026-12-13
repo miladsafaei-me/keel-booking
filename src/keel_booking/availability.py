@@ -12,9 +12,8 @@ A slot is offered when all of these hold:
 5. with ``daily_slot_picks`` set, it is one of that many slots picked from the day's free ones.
 
 The picks are decided on the server and are the same for every visitor: each slot gets a fixed
-hash-based rank, the day's hours are cut into that many equal bands, and each band offers its
-best-ranked free slot, so the picks spread across the day. A picked slot changes only when it
-stops being free.
+hash-based rank and the day offers its best-ranked free slots, with no pattern in where they
+fall. A picked slot changes only when it stops being free.
 """
 
 from __future__ import annotations
@@ -69,23 +68,13 @@ def _rank(event_type: EventType, slot: Slot) -> str:
     return hashlib.sha256(f"{event_type.pk}|{slot.start.isoformat()}".encode()).hexdigest()
 
 
-def _pick(event_type: EventType, slots: list[Slot], span: tuple[datetime, datetime]) -> list[Slot]:
-    """The day's ``daily_slot_picks`` slots: the best-ranked free slot of each equal band of the day's hours,
-    topped up from the best-ranked rest when a band has none free."""
+def _pick(event_type: EventType, slots: list[Slot]) -> list[Slot]:
+    """The day's ``daily_slot_picks`` best-ranked free slots, in time order."""
     count = event_type.daily_slot_picks
     if not count or len(slots) <= count:
         return slots
-    first, last = span
-    band = (last - first) / count
-    chosen: list[Slot] = []
-    for index in range(count):
-        low = first + band * index
-        high = last if index == count - 1 else low + band
-        inside = [slot for slot in slots if low <= slot.start < high or (index == count - 1 and slot.start >= high)]
-        if inside:
-            chosen.append(min(inside, key=lambda slot: _rank(event_type, slot)))
-    rest = sorted((slot for slot in slots if slot not in chosen), key=lambda slot: _rank(event_type, slot))
-    return chosen + rest[:count - len(chosen)]
+    chosen = sorted(slots, key=lambda slot: _rank(event_type, slot))[:count]
+    return sorted(chosen, key=lambda slot: slot.start)
 
 
 def compute_slots(event_type: EventType, range_start: datetime, range_end: datetime,
@@ -130,19 +119,15 @@ def compute_slots(event_type: EventType, range_start: datetime, range_end: datet
         if event_type.daily_limit and per_day.get(day, 0) >= event_type.daily_limit:
             day += timedelta(days=1)
             continue
-        windows = sorted(_windows_for(event_type, day, weekly, overrides))
         day_slots: list[Slot] = []
-        for start_t, end_t in windows:
+        for start_t, end_t in sorted(_windows_for(event_type, day, weekly, overrides)):
             cursor = _local(day, start_t, tz)
             window_end = _local(day, end_t, tz)
             while cursor + duration <= window_end:
                 if earliest <= cursor < latest and not _overlaps(cursor - before, cursor + duration + after, busy):
                     day_slots.append(Slot(cursor, cursor + duration))
                 cursor += step
-        if day_slots:
-            span = (min(_local(day, start_t, tz) for start_t, _ in windows),
-                    max(_local(day, end_t, tz) for _, end_t in windows))
-            slots += _pick(event_type, sorted(set(day_slots), key=lambda slot: slot.start), span)
+        slots += _pick(event_type, sorted(set(day_slots), key=lambda slot: slot.start))
         day += timedelta(days=1)
     slots = [slot for slot in slots if range_start <= slot.start < range_end]
     return sorted(set(slots), key=lambda slot: slot.start)

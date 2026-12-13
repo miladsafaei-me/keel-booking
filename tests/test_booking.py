@@ -80,13 +80,11 @@ class SlotEngineTests(TestCase):
         et.windows.all().update(start_time=time(14), end_time=time(21))
         return et
 
-    def test_daily_picks_are_few_spread_and_stable(self):
+    def test_daily_picks_are_few_and_stable(self):
         et = self.wide_type()
         picks = self.slots(et)
         self.assertEqual(len(picks), 3)
         self.assertEqual(picks, self.slots(et))
-        bands = [(ist(2, 14), ist(2, 16, 20)), (ist(2, 16, 20), ist(2, 18, 40)), (ist(2, 18, 40), ist(2, 21))]
-        self.assertEqual([sum(low <= pick < high for pick in picks) for low, high in bands], [1, 1, 1])
 
     def test_daily_picks_survive_a_narrow_range(self):
         et = self.wide_type()
@@ -101,7 +99,7 @@ class SlotEngineTests(TestCase):
         after = self.slots(et, busy=[(picks[0], picks[0] + timedelta(minutes=15))])
         self.assertEqual(len(after), 3)
         self.assertNotIn(picks[0], after)
-        self.assertEqual(after[1:], picks[1:])
+        self.assertTrue(set(picks[1:]) <= set(after))
 
 
 @mock.patch("keel_booking.availability.timezone.now", return_value=NOW)
