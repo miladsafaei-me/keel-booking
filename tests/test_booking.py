@@ -75,6 +75,34 @@ class SlotEngineTests(TestCase):
                                guest_email="a@example.com")
         self.assertEqual(self.slots(et), [])
 
+    def wide_type(self, **fields):
+        et = make_type(slot_step_minutes=60, duration_minutes=15, daily_slot_picks=3, **fields)
+        et.windows.all().update(start_time=time(14), end_time=time(21))
+        return et
+
+    def test_daily_picks_are_few_spread_and_stable(self):
+        et = self.wide_type()
+        picks = self.slots(et)
+        self.assertEqual(len(picks), 3)
+        self.assertEqual(picks, self.slots(et))
+        bands = [(ist(2, 14), ist(2, 16, 20)), (ist(2, 16, 20), ist(2, 18, 40)), (ist(2, 18, 40), ist(2, 21))]
+        self.assertEqual([sum(low <= pick < high for pick in picks) for low, high in bands], [1, 1, 1])
+
+    def test_daily_picks_survive_a_narrow_range(self):
+        et = self.wide_type()
+        picks = self.slots(et)
+        for pick in picks:
+            narrow = self.slots(et, start=pick - timedelta(minutes=30), end=pick + timedelta(minutes=30))
+            self.assertEqual(narrow, [pick])
+
+    def test_busy_pick_is_replaced_and_others_stay(self):
+        et = self.wide_type()
+        picks = self.slots(et)
+        after = self.slots(et, busy=[(picks[0], picks[0] + timedelta(minutes=15))])
+        self.assertEqual(len(after), 3)
+        self.assertNotIn(picks[0], after)
+        self.assertEqual(after[1:], picks[1:])
+
 
 @mock.patch("keel_booking.availability.timezone.now", return_value=NOW)
 class ReserveTests(TestCase):
@@ -579,6 +607,7 @@ class ApprovalTests(TestCase):
         services.tick(now=booking.start_at + timedelta(minutes=1))
         booking.refresh_from_db()
         self.assertEqual(booking.status, Booking.Status.DECLINED)
+        self.assertEqual(booking.decline_reason, Booking.DeclineReason.RESCHEDULE)
         self.assertIsNotNone(booking.decision_sent_at)
 
 

@@ -381,8 +381,8 @@ def tick(now: datetime | None = None) -> dict:
 
     requests = Booking.objects.filter(status=Booking.Status.PENDING).select_related("event_type")
     for booking in requests.filter(start_at__lte=now):
-        # Nobody decided before the start: the request lapses, and the guest is told.
-        if decline_booking(booking):
+        # Nobody decided before the start: the request lapses, and the guest is asked to pick a new time.
+        if decline_booking(booking, reschedule=True):
             telegram.refresh_request(Booking.objects.get(pk=booking.pk))
     unsent = (requests.filter(mail_attempts__lt=MAX_ATTEMPTS, owner_notified_at__isnull=True)
               | requests.filter(mail_attempts__lt=MAX_ATTEMPTS, request_ack_sent_at__isnull=True))

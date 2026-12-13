@@ -106,6 +106,9 @@ class EventType(models.Model):
     min_notice_minutes = models.PositiveIntegerField(default=240, help_text="The earliest a slot can start, from now.")
     max_days_ahead = models.PositiveIntegerField(default=30, help_text="How far ahead a visitor can book.")
     daily_limit = models.PositiveIntegerField(default=0, help_text="Most meetings of this type per day; 0 means no limit.")
+    daily_slot_picks = models.PositiveIntegerField(
+        default=0, help_text="Offer only this many of each day's free start times, picked at random but the same for "
+                             "every visitor and spread across the day's hours; 0 offers them all.")
     timezone = models.CharField(max_length=64, default=default_timezone, validators=[validate_timezone],
                                 help_text="The timezone of the weekly hours below, and the page's default.")
     detect_visitor_timezone = models.BooleanField(
