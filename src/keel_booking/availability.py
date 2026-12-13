@@ -9,7 +9,8 @@ A slot is offered when all of these hold:
    checked Google calendars and no other confirmed booking (of any type, widened by that
    booking's buffers), because the owner is one person;
 4. the type's ``daily_limit`` for that date is not yet reached;
-5. with ``daily_slot_picks`` set, it is one of that many slots picked from the day's free ones.
+5. with ``daily_slot_picks`` set, it is one of that many slots picked from the day's free ones
+   (with ``daily_slot_picks_max`` above it, the day's number is itself random in that range).
 
 The picks are decided on the server and are the same for every visitor: each slot gets a fixed
 hash-based rank and the day offers its best-ranked free slots, with no pattern in where they
@@ -19,6 +20,7 @@ fall. A picked slot changes only when it stops being free.
 from __future__ import annotations
 
 import hashlib
+from functools import lru_cache
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 
@@ -68,9 +70,35 @@ def _rank(event_type: EventType, slot: Slot) -> str:
     return hashlib.sha256(f"{event_type.pk}|{slot.start.isoformat()}".encode()).hexdigest()
 
 
-def _pick(event_type: EventType, slots: list[Slot]) -> list[Slot]:
-    """The day's ``daily_slot_picks`` best-ranked free slots, in time order."""
-    count = event_type.daily_slot_picks
+COUNT_EPOCH = date(2026, 1, 1)
+
+
+@lru_cache(maxsize=4096)
+def _day_count(type_pk: int, low: int, high: int, day: date) -> int:
+    """How many slots a day offers: random in [low, high], the same for everyone, and never the day before's number.
+
+    Walked forward from a fixed epoch, each day choosing by hash among the numbers the previous day did not use."""
+    choices = list(range(low, high + 1))
+    count = None
+    current = min(day, COUNT_EPOCH)
+    while current <= day:
+        options = [n for n in choices if n != count] or choices
+        digest = hashlib.sha256(f"{type_pk}|count|{current.isoformat()}".encode()).digest()
+        count = options[int.from_bytes(digest[:8], "big") % len(options)]
+        current += timedelta(days=1)
+    return count
+
+
+def daily_count(event_type: EventType, day: date) -> int:
+    low, high = event_type.daily_slot_picks, event_type.daily_slot_picks_max
+    if not low or high <= low:
+        return low
+    return _day_count(event_type.pk, low, high, day)
+
+
+def _pick(event_type: EventType, slots: list[Slot], day: date) -> list[Slot]:
+    """The day's best-ranked free slots, as many as ``daily_count`` says, in time order."""
+    count = daily_count(event_type, day)
     if not count or len(slots) <= count:
         return slots
     chosen = sorted(slots, key=lambda slot: _rank(event_type, slot))[:count]
@@ -127,7 +155,7 @@ def compute_slots(event_type: EventType, range_start: datetime, range_end: datet
                 if earliest <= cursor < latest and not _overlaps(cursor - before, cursor + duration + after, busy):
                     day_slots.append(Slot(cursor, cursor + duration))
                 cursor += step
-        slots += _pick(event_type, sorted(set(day_slots), key=lambda slot: slot.start))
+        slots += _pick(event_type, sorted(set(day_slots), key=lambda slot: slot.start), day)
         day += timedelta(days=1)
     slots = [slot for slot in slots if range_start <= slot.start < range_end]
     return sorted(set(slots), key=lambda slot: slot.start)

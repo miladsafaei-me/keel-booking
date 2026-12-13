@@ -76,7 +76,8 @@ class SlotEngineTests(TestCase):
         self.assertEqual(self.slots(et), [])
 
     def wide_type(self, **fields):
-        et = make_type(slot_step_minutes=60, duration_minutes=15, daily_slot_picks=3, **fields)
+        fields.setdefault("daily_slot_picks", 3)
+        et = make_type(slot_step_minutes=60, duration_minutes=15, **fields)
         et.windows.all().update(start_time=time(14), end_time=time(21))
         return et
 
@@ -85,6 +86,17 @@ class SlotEngineTests(TestCase):
         picks = self.slots(et)
         self.assertEqual(len(picks), 3)
         self.assertEqual(picks, self.slots(et))
+
+    def test_daily_count_varies_in_range_and_never_repeats(self):
+        et = self.wide_type(daily_slot_picks=2, daily_slot_picks_max=4)
+        start = datetime(2026, 11, 2).date()
+        counts = [availability.daily_count(et, start + timedelta(days=n)) for n in range(60)]
+        self.assertTrue(set(counts) <= {2, 3, 4} and len(set(counts)) == 3)
+        self.assertTrue(all(a != b for a, b in zip(counts, counts[1:])))
+        et.daily_slot_picks = 2
+        et.save()
+        day = self.slots(et)
+        self.assertEqual(len(day), availability.daily_count(et, start))
 
     def test_daily_picks_survive_a_narrow_range(self):
         et = self.wide_type()

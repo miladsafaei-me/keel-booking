@@ -109,6 +109,9 @@ class EventType(models.Model):
     daily_slot_picks = models.PositiveIntegerField(
         default=0, help_text="Offer only this many of each day's free start times, picked at random but the same for "
                              "every visitor; 0 offers them all.")
+    daily_slot_picks_max = models.PositiveIntegerField(
+        default=0, help_text="With a value above the picks: each day offers a random number of times between the picks "
+                             "and this, the same for every visitor and never the same number two days running.")
     timezone = models.CharField(max_length=64, default=default_timezone, validators=[validate_timezone],
                                 help_text="The timezone of the weekly hours below, and the page's default.")
     detect_visitor_timezone = models.BooleanField(

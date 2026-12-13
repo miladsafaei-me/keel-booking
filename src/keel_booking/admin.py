@@ -88,7 +88,7 @@ class EventTypeAdmin(admin.ModelAdmin):
         ("Length and booking window", {
             "description": "How long the meeting runs and which start times are offered. "
                            "The days and hours themselves are under Weekly hours below.",
-            "fields": (("duration_minutes", "slot_step_minutes", "daily_limit", "daily_slot_picks"),
+            "fields": (("duration_minutes", "slot_step_minutes", "daily_limit", "daily_slot_picks", "daily_slot_picks_max"),
                        ("buffer_before_minutes", "buffer_after_minutes"),
                        ("min_notice_minutes", "max_days_ahead"),
                        ("timezone", "detect_visitor_timezone"))}),

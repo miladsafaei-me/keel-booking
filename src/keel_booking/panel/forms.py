@@ -43,7 +43,7 @@ class EventTypeForm(PanelModelForm):
     class Meta:
         model = EventType
         fields = ("name", "slug", "tagline", "price", "description", "highlights", "icon", "sort_order", "is_active",
-                  "duration_minutes", "slot_step_minutes", "daily_limit", "daily_slot_picks", "buffer_before_minutes",
+                  "duration_minutes", "slot_step_minutes", "daily_limit", "daily_slot_picks", "daily_slot_picks_max", "buffer_before_minutes",
                   "buffer_after_minutes", "min_notice_minutes", "max_days_ahead", "timezone",
                   "detect_visitor_timezone", "create_meet_link", "allow_additional_guests", "reminder_minutes",
                   "requires_approval", "requires_payment", "confirmation_note")
@@ -54,7 +54,7 @@ class EventTypeForm(PanelModelForm):
         ("Page", "What visitors read in the list of meetings and at the top of this meeting's page.",
          ("name", "slug", "tagline", "price", "description", "highlights", "icon", "sort_order", "is_active")),
         ("Length and booking window", "How long the meeting runs and which start times are offered.",
-         ("duration_minutes", "slot_step_minutes", "daily_limit", "daily_slot_picks", "buffer_before_minutes", "buffer_after_minutes",
+         ("duration_minutes", "slot_step_minutes", "daily_limit", "daily_slot_picks", "daily_slot_picks_max", "buffer_before_minutes", "buffer_after_minutes",
           "min_notice_minutes", "max_days_ahead", "timezone", "detect_visitor_timezone")),
         ("Meeting and emails", "",
          ("create_meet_link", "allow_additional_guests", "reminder_minutes", "requires_approval", "requires_payment",
